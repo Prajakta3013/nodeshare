@@ -1,0 +1,21 @@
+{% load static %}
+ <!DOCTYPE html>
+<html>
+<head>
+  <title>Update Patient</title>
+  <link href="{% static 'pccm_website/update.css' %}" rel="stylesheet" />
+</head>
+<body>
+  <h2>Search Patient to Update</h2>
+  <form method="POST" action="{% url 'update_patient_entry' %}">
+    {% csrf_token %}
+    <label for="patient_id">Enter Patient ID:</label><br>
+    <input type="number" name="patient_id" id="patient_id" placeholder="Patient ID">
+    <br><br>
+    <label for="file_number">Or Enter File Number:</label><br>
+    <input type="text" name="file_number" id="file_number" placeholder="File Number">
+    <br><br>
+    <button type="submit" class="btn btn-success">Load Patient</button>
+  </form>
+</body>
+</html>

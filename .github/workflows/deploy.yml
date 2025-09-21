@@ -1,0 +1,63 @@
+name: 🚀 Deploy Django App
+
+on:
+  push:
+    branches: [ main ]  # Adjust if your main branch is different
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: SSH into EC2 and deploy
+      uses: appleboy/ssh-action@v0.1.10
+      with:
+        host: ${{ secrets.SSH_HOST }}
+        username: ${{ secrets.SSH_USER }}
+        key: ${{ secrets.SSH_KEY }}
+        port: ${{ secrets.SSH_PORT }}
+        script: |
+          set -e
+
+          echo "🔁 Switching to project directory"
+          cd /home/ubuntu/PCCM
+
+          echo "🔐 Ensuring .ssh/known_hosts exists"
+          mkdir -p ~/.ssh
+          touch ~/.ssh/known_hosts
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+          echo "📦 Configuring Git to use SSH instead of HTTPS"
+          git config --global url."git@github.com:".insteadOf "https://github.com/"
+
+          echo "📥 Fetching and resetting to origin/main"
+          git fetch origin main
+          git reset --hard origin/main
+
+          echo "🐍 Activating Python virtual environment"
+          source venv/bin/activate
+
+          echo "🔐 Exporting DB credentials"
+          export DB_NAME=${{ secrets.DB_NAME }}
+          export DB_USER=${{ secrets.DB_USER }}
+          export DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          export DB_HOST=${{ secrets.DB_HOST }}
+          export DB_PORT=${{ secrets.DB_PORT }}
+
+          echo "🛠 Attempting to run Django migrations"
+          if ! python3 manage.py migrate; then
+            echo "⚠️ Migration conflict detected. Attempting automatic merge..."
+            python3 manage.py makemigrations --merge --noinput
+            python3 manage.py migrate
+          fi
+
+          echo "🧼 Collecting static files"
+          python3 manage.py collectstatic --noinput
+
+          echo "🔁 Restarting services"
+          sudo systemctl restart gunicorn
+          sudo systemctl restart nginx
